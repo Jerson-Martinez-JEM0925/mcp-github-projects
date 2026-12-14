@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.3] - 2026-12-14
+
+### 🐛 Bug Fixes
+
+- **Let project_missing_fields check any field title** by @Jerson-Martinez-JEM0925 in [#223](https://github.com/jersonmartinez/mcp-github-projects/pull/223).
+
+### 📦 Release data
+
+- **Version:** `v1.12.3` (`patch` bump from `v1.12.2` — corrected behavior).
+- **Compatibility:** ✅ backwards-compatible fix or maintenance release.
+- **Source:** pull request [#223](https://github.com/jersonmartinez/mcp-github-projects/pull/223); merge commit `289e219cefd7`.
+- **Compare:** [`v1.12.2...v1.12.3`](https://github.com/jersonmartinez/mcp-github-projects/compare/v1.12.2...v1.12.3).
+- **Container image:** `ghcr.io/jersonmartinez/mcp-github-projects:1.12.3` (also `ghcr.io/jersonmartinez/mcp-github-projects:1.12` and `ghcr.io/jersonmartinez/mcp-github-projects:latest`).
+- **Upgrade:** `docker pull ghcr.io/jersonmartinez/mcp-github-projects:1.12.3`.
+
 ## [1.12.2] - 2026-12-09
 
 ### 📚 Documentation
