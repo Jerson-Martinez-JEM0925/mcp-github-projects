@@ -419,7 +419,9 @@ class TestStableToolSchemas:
         # workflow-affecting write tools (rerun/cancel/dispatch/deployment/merge)
         # and optional owner/repo/add_to_project on create_epic. All additive,
         # optional, default-preserving.
-        assert digest == "6ef9f6545e702e8a4ae2af069cc248f987e132b33110585bc41732c22ac7605f", (
+        # Rebaselined for project_missing_fields: optional `fields` (field titles to check) and an
+        # `unknown_fields` list in the response. Additive and default-preserving (Status and Priority).
+        assert digest == "f92dca17d36e98df1938d2f01de0e61b1d0e07528e3a7c42ca257a45de3c03f2", (
             f"Stable tool schema digest changed: {digest}. "
             "Update intentionally and document the protocol change."
         )

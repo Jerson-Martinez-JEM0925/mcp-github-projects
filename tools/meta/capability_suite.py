@@ -23,6 +23,7 @@ from core.hardening import bounded_text, normalize_unique, parse_json_array, par
 from models.responses import ToolSuccess
 from core.factory import get_service_factory
 from core.project_scope import project_context
+from services.field_names import bare_field_name
 
 
 class IssueNumberInput(BaseModel):
@@ -79,6 +80,14 @@ class CommentSearchInput(BaseModel):
 class ProjectReportInput(BaseModel):
     limit: int = Field(default=100, ge=1, le=100)
     project_number: int | None = Field(default=None, gt=0, le=100_000)
+
+
+class ProjectMissingFieldsInput(ProjectReportInput):
+    fields: list[str] | None = Field(
+        default=None,
+        max_length=30,
+        description="Project field titles to check (for example ['Status', 'Prioridad', 'Estimate']). Default: Status and Priority. Matching is case-insensitive and ignores a leading emoji prefix.",
+    )
 
 
 class ProjectFilterInput(BaseModel):
@@ -522,11 +531,36 @@ async def project_orphan_items(params: ProjectReportInput) -> dict:
     return _success({"items": orphaned, "count": len(orphaned)})
 
 
+def _item_field_key(item: dict[str, Any], field: str) -> str | None:
+    """Return the key that `gh project item-list` uses for a field title in this item, if any.
+
+    gh writes custom fields with their title (first letter lower-cased), so `Prioridad` is `prioridad` and
+    `📊 Priority` keeps its prefix. Matching is case-insensitive and ignores a leading emoji, like the field resolver.
+    """
+    wanted = bare_field_name(field)
+    if not wanted:
+        return None
+    for key in item:
+        if key.casefold() == field.strip().casefold() or bare_field_name(key) == wanted:
+            return key
+    return None
+
+
 @_guard("Project missing fields failed")
-async def project_missing_fields(params: ProjectReportInput) -> dict:
+async def project_missing_fields(params: ProjectMissingFieldsInput) -> dict:
     items = await _project_items(await _client(params.project_number), params.limit, params.project_number)
-    missing = [{"id": item.get("id"), "title": item.get("title"), "missing": [field for field in ("status", "priority") if not item.get(field)]} for item in items]
-    return _success({"items": [item for item in missing if item["missing"]], "count": sum(bool(item["missing"]) for item in missing)})
+    fields = normalize_unique(params.fields or ["Status", "Priority"])
+    # A field that no item carries is reported as unknown instead of as missing on every item: it is usually a field
+    # title that does not exist on this board (for example `Priority` on a board whose field is called `Prioridad`).
+    present = {field for field in fields if any(_item_field_key(item, field) for item in items)}
+    unknown = [field for field in fields if field not in present]
+    missing = [
+        {"id": item.get("id"), "title": item.get("title"),
+         "missing": [field for field in fields if field in present and not item.get(_item_field_key(item, field) or "")]}
+        for item in items
+    ]
+    rows = [item for item in missing if item["missing"]]
+    return _success({"fields": fields, "unknown_fields": unknown, "items": rows, "count": len(rows)})
 
 
 @_guard("Project field options report failed")
@@ -992,7 +1026,7 @@ _DESCRIPTIONS: dict[str, str] = {
     "project_cycle_time": "Average days from creation to close over recently closed issues.",
     "project_flow_metrics": "Aggregate throughput, completion, WIP, overdue, unassigned, missing-field, and cycle-time statistics for a project.",
     "project_orphan_items": "List board items with neither linked content nor a title.",
-    "project_missing_fields": "List board items missing Status or Priority.",
+    "project_missing_fields": "List board items missing the given fields (default Status and Priority); unknown field titles are reported apart.",
     "project_field_options_report": "Report the Status and Priority values observed on the board.",
     "project_validate_board": "Validate the board: valid when at least 90% of items have a title (see project_health_report).",
     "project_sync_issue_metadata": "Plan (dry run) which open issues lack the given assignee or label; changes nothing.",
