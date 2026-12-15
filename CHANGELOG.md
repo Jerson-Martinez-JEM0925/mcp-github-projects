@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 🐛 Bug Fixes
+
+- **Return the numeric `comment_id` from list_issue_comments and search_issue_comments**, so their output can be passed to edit_issue_comment.
+
 ## [1.12.3] - 2026-12-14
 
 ### 🐛 Bug Fixes

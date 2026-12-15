@@ -371,11 +371,30 @@ async def comment_issue_resolution(params: IssueCommentInput) -> dict:
     return await _comment_issue(params.issue_number, f"## Resolution\n\n{params.comment}")
 
 
+_COMMENT_URL_ID = re.compile(r"#issuecomment-(\d+)$")
+
+
+def _with_comment_ids(comments: list[Any]) -> list[Any]:
+    """Add the numeric REST ``comment_id`` that edit_issue_comment expects.
+
+    ``gh issue view --json comments`` returns only the GraphQL node ``id``; the numeric ID is the suffix of the
+    comment URL (``...#issuecomment-<id>``). Comments without a parsable URL are returned unchanged.
+    """
+    result = []
+    for comment in comments:
+        if isinstance(comment, dict):
+            match = _COMMENT_URL_ID.search(str(comment.get("url", "")))
+            if match:
+                comment = {**comment, "comment_id": int(match.group(1))}
+        result.append(comment)
+    return result
+
+
 @_guard("List issue comments failed")
 async def list_issue_comments(params: IssueNumberInput) -> dict:
     client = await _client()
     issue = await _issue_view(client, params.issue_number)
-    comments = issue.get("comments", [])
+    comments = _with_comment_ids(issue.get("comments", []))
     return _success({"issue_number": params.issue_number, "comments": comments, "count": len(comments)})
 
 
@@ -385,7 +404,7 @@ async def search_issue_comments(params: CommentSearchInput) -> dict:
     issues = await _issue_list(client, IssueSearchInput(query=params.query, state="all", limit=params.limit))
     matches = []
     for issue in issues:
-        for comment in issue.get("comments", []):
+        for comment in _with_comment_ids(issue.get("comments", [])):
             body = str(comment.get("body", "")) if isinstance(comment, dict) else str(comment)
             if params.query.casefold() in body.casefold():
                 matches.append({"issue_number": issue.get("number"), "comment": comment})
